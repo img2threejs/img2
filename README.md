@@ -229,12 +229,11 @@ doctors. A plugin registered as a local link, with local modifications, or from 
 **refused**, not overwritten; resolve it yourself, or replace it deliberately with
 `img2 add <id> --force --yes`.
 
-### Known limitation: current pins
+### Source pins
 
-All current core/plugin pins are marked `on-origin`: their commits are on the feature branches named
-in `plugins.lock.json`, **not yet on `main` or an accepted release**. They must be reviewed and
-merged or re-pinned before release. Setup uses the exact commits and never substitutes another ref;
-final plugin fixes and the corresponding core/harness lock closure are still pending.
+All core and plugin pins in `plugins.lock.json` are marked `on-origin` and reachable from
+their respective `main` branches. Setup checks out the exact reviewed commits, not the tips
+of those branches. Source reachability does not establish release acceptance.
 
 ### Troubleshooting
 

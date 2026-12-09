@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "generatedAt": "2026-11-28",
+  "generatedAt": "2026-12-09",
   "defaultInstall": "all",
   "core": {
     "id": "core",
     "repo": "https://github.com/img2threejs/img2threejs",
-    "commit": "a720936dbdc158db0ac8f69fa0e721a9ab1c54eb",
-    "branch": "feat/textured-routing-install",
+    "commit": "93b150a39db93def088e383c4bb6178d1af968af",
+    "branch": "main",
     "pinState": "on-origin",
-    "note": "candidate is published on origin/feat/textured-routing-install; default host-model routing does not require Jev. Not on origin/main and not release acceptance."
+    "note": "Reviewed pin reachable from origin/main; host-model routing does not require Jev."
   },
   "plugins": [
     {
@@ -20,7 +20,7 @@
       "selectable": true,
       "default": true,
       "pinState": "on-origin",
-      "note": "candidate is published on origin/feat/routed-workflow with independently authored synthetic inputs; native quality acceptance remains separate."
+      "note": "Reviewed pin reachable from origin/main; native quality acceptance remains separate."
     },
     {
       "id": "cs2",
@@ -49,7 +49,7 @@
       "selectable": true,
       "default": true,
       "pinState": "on-origin",
-      "note": "commit is on origin (origin/feat/jev-four-decisions), not on origin/main; merge or re-pin before a release"
+      "note": "Reviewed pin reachable from origin/main."
     },
     {
       "id": "interior",
@@ -81,7 +81,7 @@
       "selectable": true,
       "default": true,
       "pinState": "on-origin",
-      "note": "candidate is published on origin/feat/jev-four-decisions with the harness 0.6.0 install contract; full native routing and quality acceptance remain separate."
+      "note": "Reviewed pin reachable from origin/main; native quality acceptance remains separate."
     },
     {
       "id": "jev",
@@ -92,7 +92,7 @@
       "selectable": true,
       "default": false,
       "pinState": "on-origin",
-      "note": "commit is on origin (origin/feat/jev-four-decisions), not on origin/main; merge or re-pin before a release"
+      "note": "Reviewed opt-in pin reachable from origin/main."
     },
     {
       "id": "pixi2d",
@@ -103,7 +103,7 @@
       "selectable": true,
       "default": true,
       "pinState": "on-origin",
-      "note": "candidate is published on origin/chore/apache-license with explicit source-code licensing; third-party artwork rights remain separate."
+      "note": "Reviewed pin reachable from origin/main; third-party artwork rights remain separate."
     }
   ]
 }
