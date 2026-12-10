@@ -400,12 +400,14 @@ for (const [name, script, scriptArgs, expected] of [
   ['the router can explicitly opt in', 'forge/route.py', ['--decider=jev'], SENTINEL_KEY],
   ['textured questions', 'textured/likeness.py', ['questions'], 'unset'],
   ['textured host answers', 'textured/likeness.py', ['record-model-answers', '--answers=a.json'], 'unset'],
-  ['textured run without opt-in', 'textured/likeness.py', ['run'], 'unset'],
-  ['textured pick without opt-in', 'textured/likeness.py', ['pick'], 'unset'],
+  ['bare textured run selects Jev', 'textured/likeness.py', ['run'], SENTINEL_KEY],
+  ['bare textured pick selects Jev', 'textured/likeness.py', ['pick'], SENTINEL_KEY],
   ['textured Jev run', 'textured/likeness.py', ['run', '--jev-dir', '/jev/tools'], SENTINEL_KEY],
   ['textured Jev pick', 'forge/textured/likeness.py', ['pick', '--jev-dir=/jev/tools'], SENTINEL_KEY],
   ['textured host pick', 'textured/likeness.py', ['pick', '--jev-dir=/jev/tools', '--answers=a.json'], 'unset'],
-  ['empty Jev dir is not opt-in', 'textured/likeness.py', ['run', '--jev-dir='], 'unset'],
+  ['textured host pick without a Jev directory', 'textured/likeness.py', ['pick', '--answers', 'a.json'], 'unset'],
+  ['textured run help does not inherit the key', 'textured/likeness.py', ['run', '--help'], 'unset'],
+  ['textured run with an empty Jev dir selects Jev', 'textured/likeness.py', ['run', '--jev-dir='], SENTINEL_KEY],
   ['a lookalike script cannot opt in', 'likeness.py', ['run', '--jev-dir=/jev/tools'], 'unset'],
 ]) {
   test(`img2 core-run key forwarding: ${name}`, t => {

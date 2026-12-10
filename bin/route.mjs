@@ -275,7 +275,7 @@ function usesJevDecider(args) {
 
 function likenessUsesJev(args) {
   if (args[0] !== 'run' && args[0] !== 'pick') return false
-  let jev = false
+  // These verbs select Jev unless the caller supplies host answers for pick.
   for (let i = 1; i < args.length; i++) {
     const arg = args[i]
     if (arg === '--' || arg === '-h') return false
@@ -283,12 +283,8 @@ function likenessUsesJev(args) {
     const eq = arg.indexOf('=')
     const flag = eq === -1 ? arg : arg.slice(0, eq)
     if ('--answers'.startsWith(flag) || '--help'.startsWith(flag)) return false
-    if ('--jev-dir'.startsWith(flag)) {
-      const value = eq === -1 ? args[i + 1] : arg.slice(eq + 1)
-      jev = flag === '--jev-dir' && !!value && !value.startsWith('-')
-    }
   }
-  return jev
+  return true
 }
 
 // Everything `img2 route`/`core-run` needs, or a Refusal. No process is started except the two bounded probes.
