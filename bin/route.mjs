@@ -252,19 +252,19 @@ export function resolveCoreScript(coreDir, spec) {
   return real
 }
 
-const HOST_ROUTE_OPTIONS = ['--help', '--no-jev-account', '--model-answers', '--model-id', '--token-budget']
+const HOST_DECIDER_OPTIONS = ['--help', '--answers', '--no-jev-account', '--model-answers', '--model-id', '--token-budget']
 const ROUTE_SWITCHES = ['--require-enforceable-spend-cap', '--accept-image-disclosure', '--create-children']
 
-function usesJevDecider(args) {
+function usesJevDecider(args, start = 0) {
   let jev = false
-  for (let i = 0; i < args.length; i++) {
+  for (let i = start; i < args.length; i++) {
     const arg = args[i]
     // The router's positional subcommands are host-only.
     if (arg === '--' || !arg.startsWith('--')) return false
     const eq = arg.indexOf('=')
     const flag = eq === -1 ? arg : arg.slice(0, eq)
     const value = eq === -1 ? args[i + 1] : arg.slice(eq + 1)
-    if (HOST_ROUTE_OPTIONS.some(name => name.startsWith(flag))) return false
+    if (HOST_DECIDER_OPTIONS.some(name => name.startsWith(flag))) return false
     // argparse uses the last selector, including abbreviations; only the full spelling can opt in.
     if ('--decider'.startsWith(flag)) jev = flag === '--decider' && value === 'jev'
     if (eq === -1 && value !== undefined && !value.startsWith('--') && value !== '-h'
@@ -274,15 +274,17 @@ function usesJevDecider(args) {
 }
 
 function likenessUsesJev(args) {
-  if (args[0] !== 'run' && args[0] !== 'pick') return false
-  // These verbs select Jev unless the caller supplies host answers for pick.
+  // Pick prepares host questions by default; only run is a Jev-only command.
+  if (args[0] === 'pick') return usesJevDecider(args, 1)
+  if (args[0] !== 'run') return false
   for (let i = 1; i < args.length; i++) {
     const arg = args[i]
-    if (arg === '--' || arg === '-h') return false
+    if (arg === '--') break
+    if (arg === '-h') return false
     if (!arg.startsWith('--')) continue
     const eq = arg.indexOf('=')
     const flag = eq === -1 ? arg : arg.slice(0, eq)
-    if ('--answers'.startsWith(flag) || '--help'.startsWith(flag)) return false
+    if ('--help'.startsWith(flag)) return false
   }
   return true
 }
