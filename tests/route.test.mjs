@@ -14,6 +14,7 @@ import { Refusal } from '../bin/runtime/errors.mjs'
 const BIN = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'img2.mjs')
 const DIGEST = 'a'.repeat(64)
 const SHA = 'b'.repeat(40)
+const SENTINEL_KEY = 'fixture-typesafe-key'
 const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex')
 const FAKE_PYTHON = `#!/bin/sh
 if [ "$1" = "-I" ]; then echo 11.3.0; exit 0; fi
@@ -85,16 +86,15 @@ test('no blender on PATH is reported, not invented', t => {
   assert.ok(!env.PATH.includes('blenderbin'))
 })
 
-test('the child environment is minimal: no PYTHONPATH, pip, node options or unrelated secrets; the credential override passes', t => {
+test('the default child environment omits interpreter overrides and secrets, including the Jev key', t => {
   const fx = fixture(t)
   const { env } = buildRouteEnv(loadRouteRecord(fx.H), {
     PATH: '/usr/bin', HOME: '/h', LANG: 'en_US.UTF-8', LC_ALL: 'C', PYTHONPATH: '/evil', PYTHONHOME: '/evil', PYTHONSTARTUP: '/evil.py',
-    PIP_INDEX_URL: 'https://evil', NODE_OPTIONS: '--require /evil', SECRET_TOKEN: 'hunter2', AWS_SECRET_ACCESS_KEY: 'x', TYPESAFE_API_KEY: 'k',
+    PIP_INDEX_URL: 'https://evil', NODE_OPTIONS: '--require /evil', SECRET_TOKEN: 'hunter2', AWS_SECRET_ACCESS_KEY: 'x', TYPESAFE_API_KEY: SENTINEL_KEY,
   })
-  for (const k of ['PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP', 'PIP_INDEX_URL', 'NODE_OPTIONS', 'SECRET_TOKEN', 'AWS_SECRET_ACCESS_KEY']) assert.equal(env[k], undefined, k)
+  for (const k of ['PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP', 'PIP_INDEX_URL', 'NODE_OPTIONS', 'SECRET_TOKEN', 'AWS_SECRET_ACCESS_KEY', 'TYPESAFE_API_KEY']) assert.equal(env[k], undefined, k)
   assert.equal(env.HOME, '/h')
   assert.equal(env.LC_ALL, 'C')
-  assert.equal(env.TYPESAFE_API_KEY, 'k')
   assert.equal(env.PYTHONNOUSERSITE, '1')
 })
 
@@ -306,7 +306,7 @@ test('img2 route runs the core under the route interpreter with the full env and
   fs.symlinkSync(fx.H, alias)
   const r = cli(fx, ['route', '--workspace', '/ws', '--run-id', 'r1'], {
     IMG2_HOME: alias, PYTHONPATH: '/evil', PIP_INDEX_URL: 'https://evil', NODE_OPTIONS: '--no-warnings', SECRET_TOKEN: 'hunter2',
-    TYPESAFE_API_KEY: 'sentinel-key', PATH: [fx.blenderDir, '/usr/bin', '/bin'].join(path.delimiter),
+    TYPESAFE_API_KEY: SENTINEL_KEY, PATH: [fx.blenderDir, '/usr/bin', '/bin'].join(path.delimiter),
   })
   assert.equal(r.status, 0, r.stderr)
   const lines = Object.fromEntries(r.stdout.trim().split('\n').map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 1)]))
@@ -317,10 +317,35 @@ test('img2 route runs the core under the route interpreter with the full env and
   assert.equal(lines.IMG2_HARNESS_DIR, fx.hd)
   assert.equal(lines.PYTHONPATH, 'unset')
   assert.equal(lines.OTHER, 'unsetunsetunset')
-  assert.equal(lines.KEY, 'sentinel-key', 'the credential override reaches the child')
-  assert.ok(!r.stdout.includes('hunter2') && !r.stderr.includes('hunter2') && !r.stderr.includes('sentinel-key'), 'no secret in the launcher output')
+  assert.equal(lines.KEY, 'unset', 'default host routing never inherits the Jev key')
+  for (const secret of ['hunter2', SENTINEL_KEY]) assert.ok(!r.stdout.includes(secret) && !r.stderr.includes(secret))
   assert.match(r.stderr, /blender=.*blenderbin\/blender/)
 })
+
+for (const [name, routeArgs, expected] of [
+  ['explicit model', ['--decider', 'model'], 'unset'],
+  ['explicit Jev', ['--decider', 'jev'], SENTINEL_KEY],
+  ['inline Jev with a route argument named questions', ['--decider=jev', '--run-id', 'questions'], SENTINEL_KEY],
+  ['last selector is Jev', ['--decider=model', '--decider=jev'], SENTINEL_KEY],
+  ['last selector is model', ['--decider', 'jev', '--decider=model'], 'unset'],
+  ['last selector is an argparse abbreviation for model', ['--decider=jev', '--decide=model'], 'unset'],
+  ['an abbreviation does not opt into Jev', ['--decide=jev'], 'unset'],
+  ['an option-like value does not opt into Jev', ['--intent=--decider=jev'], 'unset'],
+  ['a token after the option separator does not opt into Jev', ['--', '--decider=jev'], 'unset'],
+  ['help does not inherit the Jev key', ['--help', '--decider=jev'], 'unset'],
+  ['host answers never inherit the Jev key', ['--model-answers=answers.json', '--decider=jev'], 'unset'],
+  ['host questions never inherit the Jev key', ['questions', '--decider=jev'], 'unset'],
+  ['host attestation never inherits the Jev key', ['--decider=jev', 'attest-no-jev-account'], 'unset'],
+  ['host revocation never inherits the Jev key', ['--decider=jev', 'revoke-no-jev-account'], 'unset'],
+]) {
+  test(`img2 route key forwarding: ${name}`, t => {
+    const fx = fixture(t)
+    const r = cli(fx, ['route', '--run-id', 'r1', ...routeArgs], { IMG2_HOME: fx.H, TYPESAFE_API_KEY: SENTINEL_KEY })
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal(r.stdout.match(/^KEY:(.*)$/m)?.[1], expected, r.stdout)
+    assert.ok(!r.stderr.includes(SENTINEL_KEY))
+  })
+}
 
 test('img2 route reports a missing blender on stderr and keeps stdout for the router', t => {
   const fx = fixture(t)
@@ -358,13 +383,40 @@ test('img2 --home before the command selects the home', t => {
 
 test('img2 core-run runs another core script with the same environment and no pins added', t => {
   const fx = fixture(t)
-  const r = cli(fx, ['core-run', 'preflight.py', '--json'], { IMG2_HOME: fx.H })
+  const r = cli(fx, ['core-run', 'preflight.py', '--json'], { IMG2_HOME: fx.H, TYPESAFE_API_KEY: SENTINEL_KEY })
   assert.equal(r.status, 0, r.stderr)
   assert.ok(r.stdout.includes('ARGV:' + path.join(fx.H, 'core', 'forge', 'preflight.py') + ' --json\n'), r.stdout)
   assert.ok(!r.stdout.includes('--harness-root'))
+  assert.match(r.stdout, /^KEY:unset$/m)
   const bad = cli(fx, ['core-run', '../../harness/bin/img2.mjs'], { IMG2_HOME: fx.H })
   assert.equal(bad.status, 2)
 })
+
+for (const [name, script, scriptArgs, expected] of [
+  ['another script cannot opt in', 'preflight.py', ['--decider=jev'], 'unset'],
+  ['the router can explicitly opt in', 'forge/route.py', ['--decider=jev'], SENTINEL_KEY],
+  ['textured questions', 'textured/likeness.py', ['questions'], 'unset'],
+  ['textured host answers', 'textured/likeness.py', ['record-model-answers', '--answers=a.json'], 'unset'],
+  ['textured run without opt-in', 'textured/likeness.py', ['run'], 'unset'],
+  ['textured pick without opt-in', 'textured/likeness.py', ['pick'], 'unset'],
+  ['textured Jev run', 'textured/likeness.py', ['run', '--jev-dir', '/jev/tools'], SENTINEL_KEY],
+  ['textured Jev pick', 'forge/textured/likeness.py', ['pick', '--jev-dir=/jev/tools'], SENTINEL_KEY],
+  ['textured host pick', 'textured/likeness.py', ['pick', '--jev-dir=/jev/tools', '--answers=a.json'], 'unset'],
+  ['empty Jev dir is not opt-in', 'textured/likeness.py', ['run', '--jev-dir='], 'unset'],
+  ['a lookalike script cannot opt in', 'likeness.py', ['run', '--jev-dir=/jev/tools'], 'unset'],
+]) {
+  test(`img2 core-run key forwarding: ${name}`, t => {
+    const fx = fixture(t)
+    const forge = path.join(fx.H, 'core', 'forge')
+    fs.mkdirSync(path.join(forge, 'textured'))
+    fs.writeFileSync(path.join(forge, 'textured', 'likeness.py'), '# pinned textured tool\n')
+    fs.writeFileSync(path.join(forge, 'likeness.py'), '# not the textured tool\n')
+    const r = cli(fx, ['core-run', script, ...scriptArgs], { IMG2_HOME: fx.H, TYPESAFE_API_KEY: SENTINEL_KEY })
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal(r.stdout.match(/^KEY:(.*)$/m)?.[1], expected, r.stdout)
+    assert.ok(!r.stderr.includes(SENTINEL_KEY))
+  })
+}
 
 function onDemandFixture(t, { badPin = false, missingCard = false } = {}) {
   const source = path.resolve(path.dirname(BIN), '..')
@@ -437,10 +489,19 @@ function onDemandFixture(t, { badPin = false, missingCard = false } = {}) {
 test('route installs an absent trusted plugin at the exact lock pin and continues the same request', t => {
   const fx = onDemandFixture(t)
   assert.equal(fs.existsSync(path.join(fx.H, 'plugins/interior')), false)
-  const r = fx.run()
+  const git = spawnSync('/bin/sh', ['-c', 'command -v git'], { env: fx.env, encoding: 'utf8' })
+  assert.equal(git.status, 0, git.stderr)
+  const gitBin = path.join(fx.root, 'checked-git')
+  fs.mkdirSync(gitBin)
+  fs.writeFileSync(path.join(gitBin, 'git'), `#!/bin/sh
+if [ "\${TYPESAFE_API_KEY+x}" ]; then echo "unexpected Jev key in Git" >&2; exit 1; fi
+exec "$IMG2_TEST_GIT" "$@"
+`, { mode: 0o755 })
+  const r = fx.run({ PATH: gitBin + path.delimiter + fx.env.PATH, IMG2_TEST_GIT: git.stdout.trim(), TYPESAFE_API_KEY: SENTINEL_KEY })
   assert.equal(r.status, 0, r.stderr)
   assert.equal(fx.registry()[0].resolvedSha, fx.pin)
   assert.match(r.stdout, /ARGV:.*--run-id same-request.*--objects objects.json.*--expected-output 3d.*--create-children/)
+  assert.match(r.stdout, /^KEY:unset$/m)
   assert.ok(!r.stdout.includes('Installed '), 'installer diagnostics must not corrupt router stdout')
   const record = JSON.parse(fs.readFileSync(path.join(fx.H, 'provision.json')))
   assert.equal(record.pins.plugins.interior.sha, fx.pin)

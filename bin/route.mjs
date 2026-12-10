@@ -15,8 +15,8 @@ import { childEnv } from './runtime/child-env.mjs'
 
 // Provisioned environments that carry a probe-verified Pillow, in preference order (Jev's own pin first).
 export const PILLOW_UNITS = ['jev', 'pixi2d', 'character', 'interior-surfaces', 'glb-tools', 'vision']
-// The only host variables a core run inherits: identity and locale, the credential store, TLS/proxy plumbing.
-// TYPESAFE_API_KEY is Jev's documented credential override; it is passed through and never printed.
+// Core launches inherit only identity, locale and TLS/proxy plumbing by default.
+// An explicitly selected Jev invocation can additionally inherit its credential override.
 const SYSTEM_PATH = ['/usr/bin', '/bin', '/usr/sbin', '/sbin']
 const PIN_FLAGS = [
   ['--harness-root', 'harnessRoot'], ['--harness-sha', 'harnessSha'],
@@ -206,7 +206,7 @@ export function findOnPath(name, pathValue) {
 // Minimal child environment. PATH order: managed Python dir, the node the pins name, the user's `blender` dir,
 // the rest of the user's absolute PATH entries, system dirs. Nothing steers the interpreter: no PYTHONPATH/HOME-like
 // Python variables, pip/npm/UV settings, or node options are inherited.
-export function buildRouteEnv({ home, record }, host = process.env) {
+export function buildRouteEnv({ home, record }, host = process.env, { jev = false } = {}) {
   const node = record.pins.node
   if (typeof node !== 'string' || !path.isAbsolute(node) || !isExecutable(node)) {
     throw new Refusal('the node recorded by setup (' + JSON.stringify(node) + ') does not exist or is not executable',
@@ -222,7 +222,7 @@ export function buildRouteEnv({ home, record }, host = process.env) {
   const blender = findOnPath('blender', host.PATH)
   const dirs = [path.dirname(record.python.path), path.dirname(node),
     blender ? path.dirname(blender) : null, ...absoluteDirs(host.PATH), ...SYSTEM_PATH].filter(Boolean)
-  const env = childEnv(host, { credentials: true })
+  const env = childEnv(host, { jev })
   env.PATH = [...new Set(dirs)].join(path.delimiter)
   env.LANG ??= 'C.UTF-8'
   env.IMG2_HOME = home
@@ -252,6 +252,45 @@ export function resolveCoreScript(coreDir, spec) {
   return real
 }
 
+const HOST_ROUTE_OPTIONS = ['--help', '--no-jev-account', '--model-answers', '--model-id', '--token-budget']
+const ROUTE_SWITCHES = ['--require-enforceable-spend-cap', '--accept-image-disclosure', '--create-children']
+
+function routeUsesJev(args) {
+  let jev = false
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]
+    // The router's positional subcommands are host-only.
+    if (arg === '--' || !arg.startsWith('--')) return false
+    const eq = arg.indexOf('=')
+    const flag = eq === -1 ? arg : arg.slice(0, eq)
+    const value = eq === -1 ? args[i + 1] : arg.slice(eq + 1)
+    if (HOST_ROUTE_OPTIONS.some(name => name.startsWith(flag))) return false
+    // argparse uses the last selector, including abbreviations; only the full spelling can opt in.
+    if ('--decider'.startsWith(flag)) jev = flag === '--decider' && value === 'jev'
+    if (eq === -1 && value !== undefined && !value.startsWith('--') && value !== '-h'
+      && !ROUTE_SWITCHES.some(name => name.startsWith(flag))) i++
+  }
+  return jev
+}
+
+function likenessUsesJev(args) {
+  if (args[0] !== 'run' && args[0] !== 'pick') return false
+  let jev = false
+  for (let i = 1; i < args.length; i++) {
+    const arg = args[i]
+    if (arg === '--' || arg === '-h') return false
+    if (!arg.startsWith('--')) continue
+    const eq = arg.indexOf('=')
+    const flag = eq === -1 ? arg : arg.slice(0, eq)
+    if ('--answers'.startsWith(flag) || '--help'.startsWith(flag)) return false
+    if ('--jev-dir'.startsWith(flag)) {
+      const value = eq === -1 ? args[i + 1] : arg.slice(eq + 1)
+      jev = flag === '--jev-dir' && !!value && !value.startsWith('-')
+    }
+  }
+  return jev
+}
+
 // Everything `img2 route`/`core-run` needs, or a Refusal. No process is started except the two bounded probes.
 export function prepareCoreRun({ kind, args, home, host = process.env, probe }) {
   const loaded = loadRouteRecord(home)
@@ -259,7 +298,9 @@ export function prepareCoreRun({ kind, args, home, host = process.env, probe }) 
   const rest = kind === 'route' ? args : args.slice(1)
   const pillow = findPillowEnv(loaded)
   const interpreter = ensureRouteInterpreter(loaded, pillow, { probe })
-  const { env, blender } = buildRouteEnv(loaded, host)
+  const jev = script === loaded.route ? routeUsesJev(rest)
+    : script === path.join(loaded.coreDir, 'forge', 'textured', 'likeness.py') && likenessUsesJev(rest)
+  const { env, blender } = buildRouteEnv(loaded, host, { jev })
   const argv = [script, ...(kind === 'route' ? withHarnessPins(rest, loaded.record.pins) : rest)]
   return { file: interpreter.python, argv, env, cwd: process.cwd(), home: loaded.home, interpreter, blender }
 }

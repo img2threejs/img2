@@ -110,12 +110,12 @@ const canonical = p => { try { return fs.realpathSync(p) } catch { return p } }
 export const routeCommand = home => 'node ' + quote(path.join(canonical(home), 'harness', 'bin', 'img2.mjs')) + ' --home ' + quote(canonical(home))
   + ' route --workspace WORKSPACE --run-id RUN_ID --image IMAGE [--objects OBJECTS.json] [--intent INTENT] [--expected-output 2d|3d]'
 
-// Auth is delegated entirely to Jev. Never print its raw stdout/stderr or read a credential ourselves.
+// Called only when setup explicitly selected Jev. Never print its raw output or read a credential ourselves.
 async function checkJevAuth(home, runtimeDeps, python) {
   let result
   try {
     result = await runtimeDeps.run(python, [path.join(home, 'plugins/jev/tools/jev.py'), 'auth-status'], {
-      env: { ...childEnv(runtimeDeps.env ?? process.env, { credentials: true }), IMG2_HOME: home, PYTHONNOUSERSITE: '1' }, timeout: 20_000,
+      env: { ...childEnv(runtimeDeps.env ?? process.env, { jev: true }), IMG2_HOME: home, PYTHONNOUSERSITE: '1' }, timeout: 20_000,
     })
   } catch { /* do not expose runner exceptions or credential-storage diagnostics */ }
   let status

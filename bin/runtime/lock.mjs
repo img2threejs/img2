@@ -7,6 +7,7 @@ import { validateDependenciesLock, validatePluginsLock } from './locks.mjs'
 import { Refusal } from './errors.mjs'
 import { sha256Hex } from './fsx.mjs'
 import { validatePayload } from './catalog-validation.mjs'
+import { withoutJevKey } from './child-env.mjs'
 
 export const HARNESS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const PROFILES = ['full', 'minimal']
@@ -20,7 +21,7 @@ export const PLUGIN_CONSUMERS = ['character', 'cs2', 'interior', 'jev', 'pixi2d'
 export function hostArch(platform = process.platform, arch = process.arch) {
   if (platform !== 'darwin' || arch !== 'x64') return arch
   try {
-    const r = spawnSync('/usr/sbin/sysctl', ['-n', 'hw.optional.arm64'], { encoding: 'utf8', timeout: 5000 })
+    const r = spawnSync('/usr/sbin/sysctl', ['-n', 'hw.optional.arm64'], { env: withoutJevKey(), encoding: 'utf8', timeout: 5000 })
     if (r.status === 0 && r.stdout.trim() === '1') return 'arm64'
   } catch { /* fall back to process.arch */ }
   return arch

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { CliError, EXIT, HOSTS, findRow, readRegistry, resolveImg2Home, resolveSource } from './img2.mjs'
 import { ui } from './ui.mjs'
+import { withoutJevKey } from './runtime/child-env.mjs'
 
 const REF = /^(?:[0-9a-f]{40}|v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/
 const SOURCE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
@@ -75,7 +76,7 @@ function sourceKey(spec) {
 
 function runHarness(args) {
   const bin = fileURLToPath(new URL('./img2.mjs', import.meta.url))
-  const result = spawnSync(process.execPath, [bin, ...args], { stdio: 'inherit' })
+  const result = spawnSync(process.execPath, [bin, ...args], { stdio: 'inherit', env: withoutJevKey() })
   if (result.error) throw result.error
   return result.status ?? EXIT.FAIL
 }
