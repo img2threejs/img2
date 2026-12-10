@@ -139,11 +139,12 @@ Missing answers produce `questions-ready` with a `questionsRef`, not a Jev login
 No concrete model ID is invented when `--model-id` is omitted; core uses the logical `host-agent`
 selector. Answers must match the core's bound request/context. To opt in to paid Jev routing,
 explicitly pass `--decider jev` (or `--decider=jev`), which allows the launcher to forward
-`TYPESAFE_API_KEY` if set. Jev still requires credentials, release pins and disclosure/paid-call
-consent. For `img2 core-run textured/likeness.py run` or `pick`, pass
+`TYPESAFE_API_KEY` if set. The same selector enables the key for the local auth check in
+`img2 core-run preflight.py --decider jev`. Jev still requires credentials, release pins and
+disclosure/paid-call consent. For `img2 core-run textured/likeness.py run` or `pick`, pass
 `--jev-dir "${IMG2_HOME:-$HOME/.img2}/plugins/jev/tools"` explicitly to forward the key for a
-Jev review. Host-model answers are not sent to Jev. Provisioning, integrity checks and native delivery gates
-are unchanged.
+Jev review. Host-model answers are not sent to Jev. Provisioning, integrity checks and native
+delivery gates are unchanged.
 
 With `install --auto-install` consent and an already valid runtime, a normal 3D route can add a
 missing public producer **before continuing the same request**. It matches typed proposal roles and

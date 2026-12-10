@@ -255,7 +255,7 @@ export function resolveCoreScript(coreDir, spec) {
 const HOST_ROUTE_OPTIONS = ['--help', '--no-jev-account', '--model-answers', '--model-id', '--token-budget']
 const ROUTE_SWITCHES = ['--require-enforceable-spend-cap', '--accept-image-disclosure', '--create-children']
 
-function routeUsesJev(args) {
+function usesJevDecider(args) {
   let jev = false
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
@@ -298,8 +298,10 @@ export function prepareCoreRun({ kind, args, home, host = process.env, probe }) 
   const rest = kind === 'route' ? args : args.slice(1)
   const pillow = findPillowEnv(loaded)
   const interpreter = ensureRouteInterpreter(loaded, pillow, { probe })
-  const jev = script === loaded.route ? routeUsesJev(rest)
-    : script === path.join(loaded.coreDir, 'forge', 'textured', 'likeness.py') && likenessUsesJev(rest)
+  const forge = path.join(loaded.coreDir, 'forge')
+  const jev = script === loaded.route || script === path.join(forge, 'preflight.py')
+    ? usesJevDecider(rest)
+    : script === path.join(forge, 'textured', 'likeness.py') && likenessUsesJev(rest)
   const { env, blender } = buildRouteEnv(loaded, host, { jev })
   const argv = [script, ...(kind === 'route' ? withHarnessPins(rest, loaded.record.pins) : rest)]
   return { file: interpreter.python, argv, env, cwd: process.cwd(), home: loaded.home, interpreter, blender }

@@ -393,7 +393,10 @@ test('img2 core-run runs another core script with the same environment and no pi
 })
 
 for (const [name, script, scriptArgs, expected] of [
-  ['another script cannot opt in', 'preflight.py', ['--decider=jev'], 'unset'],
+  ['another script cannot opt in', 'likeness.py', ['--decider=jev'], 'unset'],
+  ['Jev preflight checks the explicit key', 'preflight.py', ['--decider', 'jev'], SENTINEL_KEY],
+  ['model preflight does not check the key', 'preflight.py', ['--decider=model'], 'unset'],
+  ['preflight help does not check the key', 'preflight.py', ['--decider=jev', '--help'], 'unset'],
   ['the router can explicitly opt in', 'forge/route.py', ['--decider=jev'], SENTINEL_KEY],
   ['textured questions', 'textured/likeness.py', ['questions'], 'unset'],
   ['textured host answers', 'textured/likeness.py', ['record-model-answers', '--answers=a.json'], 'unset'],
