@@ -109,10 +109,10 @@ way, without adding pins. Both read `provision.json`, refuse with the remedy whe
 its launcher hash differs, and then:
 
 - resolve `IMG2_HOME` with `realpath` and export `IMG2_HOME` and `IMG2_HARNESS_DIR`;
-- start the core with a minimal environment (identity, locale, TLS/proxy settings and `TYPESAFE_API_KEY`
-  only; never `PYTHONPATH`, pip/npm settings or `NODE_OPTIONS`); `PATH` is the managed Python dir, the
-  pinned Node dir, the dir of the `blender` already on your `PATH`, your other absolute `PATH` entries,
-  then the system dirs;
+- start the core with a minimal environment (identity, locale and TLS/proxy settings; never
+  `PYTHONPATH`, pip/npm settings or `NODE_OPTIONS`); `PATH` is the managed Python dir, the pinned
+  Node dir, the dir of the `blender` already on your `PATH`, your other absolute `PATH` entries,
+  then the system dirs. Host-model runs never inherit `TYPESAFE_API_KEY`;
 - run the core under `runtime/<digest>/route-python`: a copy of the managed CPython whose only extra import
   path is the site-packages of the provisioned env whose Pillow passed its runtime probe (`jev`, then
   `pixi2d`, ...). The core's Jev image preparation resolves its interpreter and runs it with `-I`, so
@@ -138,8 +138,14 @@ img2 route --workspace WORKSPACE --run-id RUN_ID --image IMAGE --objects OBJECTS
 Missing answers produce `questions-ready` with a `questionsRef`, not a Jev login requirement.
 No concrete model ID is invented when `--model-id` is omitted; core uses the logical `host-agent`
 selector. Answers must match the core's bound request/context. To opt in to paid Jev routing,
-explicitly pass `--decider jev`; its credentials, release pins and disclosure/paid-call consent
-remain required. Provisioning, integrity checks and native delivery gates are unchanged.
+explicitly pass `--decider jev` (or `--decider=jev`), which allows the launcher to forward
+`TYPESAFE_API_KEY` if set. The same selector enables the key for the local auth check in
+`img2 core-run preflight.py --decider jev`. Jev still requires credentials, release pins and
+disclosure/paid-call consent. `img2 core-run textured/likeness.py run` selects Jev.
+For `img2 core-run textured/likeness.py pick`, only an explicit `--decider jev` (or
+`--decider=jev`) enables the key. Preparing host questions with plain `pick` and recording
+host answers with `pick --answers` never inherit it. Provisioning, integrity checks and
+native delivery gates are unchanged.
 
 With `install --auto-install` consent and an already valid runtime, a normal 3D route can add a
 missing public producer **before continuing the same request**. It matches typed proposal roles and
@@ -183,24 +189,15 @@ code.
   disk are additional and platform-dependent; run `img2 provision --plan` (it writes nothing) for
   the breakdown on your machine.
 
-### Optional Jev login
+### Jev credentials (only if you selected Jev)
 
-Setup never logs in and never reads, stores or prints your API key. If you explicitly selected Jev
-and it has no credential, setup prints the exact opt-in login command and still succeeds:
-
-```bash
-IMG2_HOME="${IMG2_HOME:-$HOME/.img2}"
-python3 "$IMG2_HOME/plugins/jev/tools/jev.py" login
-```
-
-`IMG2_HOME` defaults to `~/.img2`. `login` needs an interactive terminal and macOS Keychain. For
-automation, provide `TYPESAFE_API_KEY` through your host's secret manager; the Jev plugin reads it
-and it takes precedence over the Keychain entry. Check status at any time (local-only: it never
-contacts TypeSafe and never prints the key):
-
-```bash
-python3 "${IMG2_HOME:-$HOME/.img2}/plugins/jev/tools/jev.py" auth-status   # 0 present, 3 missing, 1 storage error
-```
+Skip this section for ordinary host-model routing. If you explicitly selected Jev in setup and
+it has no credential, setup succeeds and prints the exact login command for your installation.
+Setup never logs in or prints the API key. The login command needs an interactive terminal and
+macOS Keychain. For Jev automation, provide `TYPESAFE_API_KEY` through your host's secret manager;
+it takes precedence over the Keychain entry. To check status, use the Python interpreter setup
+printed to run `plugins/jev/tools/jev.py auth-status` under your img2 home. It returns 0 when
+present, 3 when missing and 1 on storage error. It never contacts TypeSafe or prints the key.
 
 A stored key may still be rejected on the first provider call. Login and setup do **not** grant
 workspace disclosure or paid-call consent. Jev has separate consent: a per-workspace grant

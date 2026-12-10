@@ -16,6 +16,7 @@ const DEFAULT_IDS = ['character', 'cs2', 'interior', 'pixi2d']
 const COMMIT = Object.fromEntries(IDS.map((id) => [id, crypto.createHash('sha1').update('pin:' + id).digest('hex')]))
 const REPO = Object.fromEntries(IDS.map((id) => [id, 'https://github.com/img2threejs/plugin-' + id]))
 const SECRET = 'sk-live-SECRETVALUE-0123456789'
+const SENTINEL_KEY = 'fixture-typesafe-key'
 const HEADERS = ['Plugin', 'Installed ref', 'Runtime units verified', 'Doctor', 'Next step']
 const KIND = 'img2.jev-command'
 const CORE_COMMIT = 'c'.repeat(40)
@@ -532,8 +533,11 @@ test('the login command quotes spaces and apostrophes with POSIX escaping and on
 
 test('present Jev auth returns 0 and prints no login command', async () => {
   const h = harness({ auth: PRESENT })
+  h.runtimeDeps.env = { TYPESAFE_API_KEY: SENTINEL_KEY }
   assert.equal(await runSetup(setupOpts({ plugins: 'jev' }), homeOf(), h.deps), 0, h.text())
   assert.equal(h.authRuns.length, 1)
+  assert.equal(h.authRuns[0].opts.env.TYPESAFE_API_KEY, SENTINEL_KEY)
+  assert.ok(!h.text().includes(SENTINEL_KEY))
   assert.ok(!/ login(\s|$)/.test(h.out.join('\n')), 'no login hint')
 })
 
@@ -569,10 +573,11 @@ test('Jev auth storage errors and malformed output return 1 without echoing raw 
 
 test('without Jev selected there is no auth probe and no login invocation', async () => {
   const h = harness({ auth: MISSING })
+  h.runtimeDeps.env = { TYPESAFE_API_KEY: SENTINEL_KEY }
   assert.equal(await runSetup(setupOpts({ plugins: 'character,cs2' }), homeOf(), h.deps), 0, h.text())
   assert.equal(h.authRuns.length, 0)
   assert.ok(!h.log.includes('auth'))
-  assert.ok(!h.out.some((l) => /jev\.py|IMG2_HOME=/.test(l)))
+  assert.doesNotMatch(h.text(), /jev\.py|img2-jev login|img2 jev login|Jev (auth-status|credential missing)|IMG2_HOME=/)
 })
 
 test('setup never runs a Jev login: every runtime command is auth-status', async () => {

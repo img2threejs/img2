@@ -70,8 +70,23 @@ test('default runtime doctor never probes the credential store even with an envi
   }
 })
 
+test('runtime doctor does not report or probe login for a removed Jev plugin with a stale runtime selection', async () => {
+  const { fx, deps } = await provisioned({}, { plugins: 'character,cs2,interior,jev,pixi2d' })
+  for (const env of [{}, { TYPESAFE_API_KEY: 'fixture-typesafe-key' }]) {
+    const run = stubRunner()
+    const r = await doctor(fx, deps, { env, run }, true)
+    const report = JSON.parse(r.text)
+    assert.equal(r.code, EXIT.OK, r.text)
+    assert.equal(report.counts.auth, 0, r.text)
+    assert.ok(!report.checks.some(c => c.id === 'jev-login'))
+    assert.ok(!run.calls.some(c => c.file === '/usr/bin/security'))
+  }
+})
+
 test('a Jev key in the environment or Keychain turns the auth condition into a pass; a VPK clears the licensed-input condition', async () => {
   const { fx, deps } = await provisioned({}, { plugins: 'character,cs2,interior,jev,pixi2d' })
+  const script = path.join(deps.home, 'plugins', 'jev', 'tools', 'jev.py')
+  fs.mkdirSync(path.dirname(script), { recursive: true }); fs.writeFileSync(script, '')
   const withKey = await doctor(fx, deps, { env: { TYPESAFE_API_KEY: 'k' } })
   assert.match(withKey.text, /AUTH +jev-login/)
   const home = tmp()

@@ -13,6 +13,7 @@ import { ui } from './ui.mjs'
 import { CATALOG_URL, getCatalog } from './catalog.mjs'
 import { isDirty, runGit } from './gitsafe.mjs'
 import { coreDir, coreState, ensureCoreCheckout, routePathOf } from './core.mjs'
+import { withoutJevKey } from './runtime/child-env.mjs'
 import { Refusal as ProvisionRefusal } from './runtime/errors.mjs'
 import { detectPlatform, loadLocks, resolveSelection } from './runtime/lock.mjs'
 import { managedPythonPath, realDeps, runProvision } from './runtime/provision.mjs'
@@ -157,7 +158,7 @@ function isGitRepo(dir) {
 // they share one wrapper instead of each repeating the ENOENT/failure-message shape.
 function runTool(bin, args, execOpts = {}) {
   try {
-    return execFileSync(bin, args, { stdio: ['ignore', 'pipe', 'pipe'], ...execOpts })
+    return execFileSync(bin, args, { stdio: ['ignore', 'pipe', 'pipe'], ...execOpts, env: withoutJevKey(execOpts.env) })
   } catch (err) {
     if (err.code === 'ENOENT') throw new CliError(EXIT.FAIL, bin + ' is not on PATH; install ' + bin + ' first')
     throw new CliError(EXIT.FAIL, bin + ' ' + args.join(' ') + ' failed', String(err.stderr || '').trim())

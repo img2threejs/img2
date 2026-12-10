@@ -24,7 +24,7 @@ async function jevLogin(deps, platform) {
   }
   const r = await deps.run('/usr/bin/security', ['find-generic-password', '-a', KEYCHAIN.account, '-s', KEYCHAIN.service], { env: cleanEnv(), timeout: 15_000 })
   if (r.code === 0 && !r.error) return row('pass', 'jev-login', 'jev', 'a TypeSafe API key in the macOS Keychain', 'present (value not read)')
-  return row('auth', 'jev-login', 'jev', 'a TypeSafe API key in the macOS Keychain', 'no Jev login found', { remedy: 'optional Jev routing: log in to Jev (img2 jev login); ordinary routing uses the host agent/model without an account' })
+  return row('auth', 'jev-login', 'jev', 'a TypeSafe API key in the macOS Keychain', 'no Jev login found', { remedy: 'if you plan to use Jev, follow its plugin instructions; ordinary routing uses the host agent/model without an account' })
 }
 
 function cs2Vpk(deps, platform) {
@@ -86,7 +86,9 @@ export async function runDoctorRuntime({ home, json = false, deps }) {
     }
   } finally { fs.rmSync(tmpDir, { recursive: true, force: true }) }
 
-  if (selection.selectedPlugins.includes('jev')) add(await jevLogin(deps, platform))
+  if (selection.selectedPlugins.includes('jev') && fs.existsSync(path.join(home, 'plugins', 'jev', 'tools', 'jev.py'))) {
+    add(await jevLogin(deps, platform))
+  }
   if (selection.selectedPlugins.includes('cs2') && selection.deps.some((d) => d.id === 'cs2-source2viewer-cli' && d.status === 'install')) add(cs2Vpk(deps, platform))
   return finish(results, json, out, { platform, lockDigest, selectedPlugins: selection.selectedPlugins, profile: summary.profile })
 }

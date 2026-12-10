@@ -16,7 +16,7 @@ const EXECUTABLE_KEY = /^(?:core\.(?:fsmonitor|hookspath|sshcommand|pager|editor
 const TRANSPORT = new Set(['clone', 'fetch', 'ls-remote'])
 
 export function gitEnv(base = process.env, transport = false) {
-  const env = Object.fromEntries(Object.entries(base).filter(([key]) => !key.startsWith('GIT_') && !key.startsWith('SSH_ASKPASS')))
+  const env = Object.fromEntries(Object.entries(base).filter(([key]) => key !== 'TYPESAFE_API_KEY' && !key.startsWith('GIT_') && !key.startsWith('SSH_ASKPASS')))
   Object.assign(env, {
     GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_COUNT: '0', GIT_OPTIONAL_LOCKS: '0',
     GIT_TERMINAL_PROMPT: '0', GIT_NO_REPLACE_OBJECTS: '1', GIT_ALLOW_PROTOCOL: transport ? 'https:ssh:file' : 'https:file',
