@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-09",
+  "generatedAt": "2026-12-10",
   "defaultInstall": "all",
   "core": {
     "id": "core",
     "repo": "https://github.com/img2threejs/img2threejs",
-    "commit": "93b150a39db93def088e383c4bb6178d1af968af",
+    "commit": "fe2b55080d5413cfd7adfa46168e8afca69e493a",
     "branch": "main",
     "pinState": "on-origin",
     "note": "Reviewed pin reachable from origin/main; host-model routing does not require Jev."
