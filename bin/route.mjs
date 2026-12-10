@@ -252,30 +252,33 @@ export function resolveCoreScript(coreDir, spec) {
   return real
 }
 
-const HOST_DECIDER_OPTIONS = ['--help', '--answers', '--no-jev-account', '--model-answers', '--model-id', '--token-budget']
-const ROUTE_SWITCHES = ['--require-enforceable-spend-cap', '--accept-image-disclosure', '--create-children']
+const ROUTE_DECIDER = {
+  hostOnly: ['--help', '--no-jev-account', '--model-answers', '--model-id', '--token-budget'],
+  switches: ['--require-enforceable-spend-cap', '--accept-image-disclosure', '--create-children'],
+}
+const PICK_DECIDER = { start: 1, hostOnly: ['--help', '--answers', '--model-id'] }
 
-function usesJevDecider(args, start = 0) {
+function usesJevDecider(args, { start = 0, hostOnly, switches } = ROUTE_DECIDER) {
   let jev = false
   for (let i = start; i < args.length; i++) {
     const arg = args[i]
-    // The router's positional subcommands are host-only.
+    // Positional subcommands do not opt in; pick's verb is already skipped.
     if (arg === '--' || !arg.startsWith('--')) return false
     const eq = arg.indexOf('=')
     const flag = eq === -1 ? arg : arg.slice(0, eq)
     const value = eq === -1 ? args[i + 1] : arg.slice(eq + 1)
-    if (HOST_DECIDER_OPTIONS.some(name => name.startsWith(flag))) return false
+    if (hostOnly.some(name => name.startsWith(flag))) return false
     // argparse uses the last selector, including abbreviations; only the full spelling can opt in.
     if ('--decider'.startsWith(flag)) jev = flag === '--decider' && value === 'jev'
     if (eq === -1 && value !== undefined && !value.startsWith('--') && value !== '-h'
-      && !ROUTE_SWITCHES.some(name => name.startsWith(flag))) i++
+      && !switches?.some(name => name.startsWith(flag))) i++
   }
   return jev
 }
 
 function likenessUsesJev(args) {
   // Pick prepares host questions by default; only run is a Jev-only command.
-  if (args[0] === 'pick') return usesJevDecider(args, 1)
+  if (args[0] === 'pick') return usesJevDecider(args, PICK_DECIDER)
   if (args[0] !== 'run') return false
   for (let i = 1; i < args.length; i++) {
     const arg = args[i]

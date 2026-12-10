@@ -407,6 +407,8 @@ for (const [name, script, scriptArgs, expected] of [
   ['textured pick with a Jev directory but no decider', 'textured/likeness.py', ['pick', '--jev-dir=/jev/tools'], 'unset'],
   ['textured pick explicitly selects Jev', 'textured/likeness.py', ['pick', '--decider', 'jev'], SENTINEL_KEY],
   ['textured pick explicitly selects Jev inline', 'textured/likeness.py', ['pick', '--decider=jev'], SENTINEL_KEY],
+  ['explicit textured Jev pick accepts an abbreviated timeout', 'textured/likeness.py', ['pick', '--decider=jev', '--t=30'], SENTINEL_KEY],
+  ['explicit textured Jev pick accepts an abbreviated reference', 'textured/likeness.py', ['pick', '--decider=jev', '--re', 'ref.png'], SENTINEL_KEY],
   ['textured pick has host answers despite Jev selector', 'textured/likeness.py', ['pick', '--decider', 'jev', '--answers', 'a.json'], 'unset'],
   ['textured pick final selector is not Jev', 'textured/likeness.py', ['pick', '--decider=jev', '--decider=model'], 'unset'],
   ['textured pick help does not inherit the key', 'textured/likeness.py', ['pick', '--decider=jev', '--help'], 'unset'],
